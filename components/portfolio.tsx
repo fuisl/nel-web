@@ -3,7 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FilmRoll } from "./film-roll";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { Arrow } from "./arrow";
+import { ToneSwitch, useTone } from "./tone";
+import { featured, frameName, getProject } from "@/lib/work";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, ViewTransition } from "react";
 
 type Frame = {
   title: string;
@@ -51,16 +54,11 @@ function ReelIcon({ playing }: { playing: boolean }) {
   );
 }
 
-const PETALS = ["#d9482b", "#e8902a", "#e9c53f", "#6fa84a", "#2f9a8f", "#3b78c2", "#7b5bb5", "#c64a8a"];
-
-function Flower() {
-  return (
-    <svg className="flower" viewBox="-12 -12 24 24" width="16" height="16" aria-hidden="true">
-      {PETALS.map((fill, i) => <ellipse key={fill} cy="-6" rx="3" ry="5.6" fill={fill} transform={`rotate(${i * 45})`} />)}
-      <circle r="2.6" fill="#f2f0ea" />
-    </svg>
-  );
-}
+// The project a reel frame opens, if it has one, and the frame it becomes there.
+const projectOf = (f: Frame) => {
+  const project = featured[f.image] ? getProject(featured[f.image]) : undefined;
+  return project && { href: `/work/${project.slug}`, name: frameName(project.slug, project.frames[0].id) };
+};
 
 function usePrefersReducedMotion() {
   return useSyncExternalStore(
@@ -74,14 +72,23 @@ function usePrefersReducedMotion() {
   );
 }
 
+function Backdrop({ frame, on }: { frame: Frame; on: boolean }) {
+  const image = (
+    <Image src={frame.image} alt="" fill sizes="100vw" className={on ? "is-on" : undefined} style={{ objectPosition: frame.position }} />
+  );
+  const project = projectOf(frame);
+  // The frame on screen carries its project's hero name, so it grows into the project page.
+  // The wrapper stays put either way, so the image is never remounted and its crossfade survives.
+  return <ViewTransition name={project && on ? project.name : undefined} share="morph" default="none">{image}</ViewTransition>;
+}
+
 export function Portfolio() {
   const reduced = usePrefersReducedMotion();
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [browsing, setBrowsing] = useState(false);
   const [locked, setLocked] = useState(false);
-  const [color, setColor] = useState(false);
-  const [bloom, setBloom] = useState<{ key: number; x: number; y: number } | null>(null);
+  const color = useTone();
   const [panel, setPanel] = useState<"about" | "contact" | null>(null);
   const [typing, setTyping] = useState({ frame: 0, n: 0 });
   const [cycle, setCycle] = useState(0);
@@ -89,7 +96,7 @@ export function Portfolio() {
   const closeRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const frameRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const frameRefs = useRef<(HTMLElement | null)[]>([]);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const glideRaf = useRef(0);
   const glideTarget = useRef(0);
@@ -145,14 +152,6 @@ export function Portfolio() {
     go(i);
     setPlaying(true);
     setLocked(true);
-  };
-
-  const toggleColor = (e: MouseEvent<HTMLButtonElement>) => {
-    if (!color) {
-      const knob = e.currentTarget.querySelector(".tone-track")!.getBoundingClientRect();
-      setBloom((b) => ({ key: (b?.key ?? 0) + 1, x: knob.right - 8, y: knob.top + knob.height / 2 }));
-    }
-    setColor((c) => !c);
   };
 
   const toggleReel = () => {
@@ -229,6 +228,20 @@ export function Portfolio() {
   }, [reduced]);
 
   const typed = reduced ? caption(current).length : typing.frame === current ? typing.n : 0;
+  const currentProject = projectOf(frames[current]);
+
+  // Other pages link to the About overlay as /#about.
+  useEffect(() => {
+    const open = () => {
+      if (window.location.hash === "#about") setPanel("about");
+    };
+    const id = requestAnimationFrame(open);
+    window.addEventListener("hashchange", open);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("hashchange", open);
+    };
+  }, []);
 
   // Close overlays with Escape and move focus into them when they open.
   useEffect(() => {
@@ -260,15 +273,7 @@ export function Portfolio() {
             style={{ objectPosition: f.position }}
           />
         ) : (
-          <Image
-            key={f.image}
-            src={f.image}
-            alt=""
-            fill
-            sizes="100vw"
-            className={i === current ? "is-on" : undefined}
-            style={{ objectPosition: f.position }}
-          />
+          <Backdrop key={f.image} frame={f} on={i === current} />
         ))}
         <span className="print print-lift" />
         <span className="print print-leak" />
@@ -277,7 +282,6 @@ export function Portfolio() {
         <span className="print print-dust" />
         <span className="print print-flicker" />
       </div>
-      {bloom && <span key={bloom.key} className="color-bloom" style={{ left: bloom.x, top: bloom.y }} aria-hidden="true" />}
 
       <header className="bar">
         <Link className="mark" href="/" aria-label={MARK}>
@@ -287,15 +291,12 @@ export function Portfolio() {
         </Link>
         <span className="hide-sm">Photographer<br />Hồ Chí Minh City, GMT+7</span>
         <nav aria-label="Main" className="menu">
-          <button type="button" onClick={() => setPanel(null)}>Work,</button>
+          <Link href="/work" transitionTypes={["nav-forward"]}>Work,</Link>
           <button type="button" onClick={() => setPanel("about")}>About,</button>
           <button type="button" onClick={() => setPanel("contact")}>Contact</button>
         </nav>
         <div className="right bar-end">
-          <button type="button" role="switch" aria-checked={color} aria-label="Show colour" className="tone" onClick={toggleColor}>
-            <span className="tone-label">{color ? "Color" : "B&W"}</span>
-            <span className="tone-track"><Flower /></span>
-          </button>
+          <ToneSwitch />
           <span className="hide-sm">Bookings open<br />(C) 2026</span>
         </div>
       </header>
@@ -304,6 +305,9 @@ export function Portfolio() {
         <span className="visually-hidden">{caption(current)}</span>
         <span aria-hidden="true">{caption(current).slice(0, typed)}</span>
         <span className="caret" aria-hidden="true">_</span>
+        {currentProject && (
+          <Link className="caption-link" href={currentProject.href} transitionTypes={["nav-forward"]}>View project<Arrow /></Link>
+        )}
       </p>
 
       <section
@@ -321,25 +325,39 @@ export function Portfolio() {
         </div>
         <div className="ticks" aria-hidden="true" />
         <div ref={trackRef} className="track">
-          {frames.map((f, i) => (
-            <button
-              key={f.image}
-              ref={(el) => { frameRefs.current[i] = el; }}
-              type="button"
-              className={i === current ? "frame is-on" : "frame"}
-              aria-pressed={i === current}
-              onClick={() => lockOn(i)}
-            >
-              <span className="row rule">
-                <span>F.</span>
-                <span>{i + 1}</span>
-                {i === current && advancing && <span key={cycle} className="reel" style={{ animationDuration: `${dwell(f)}ms` }} aria-hidden="true" />}
-              </span>
-              <span className="title">{f.title}</span>
-              <span className="row gap"><span>C.</span><span>{f.category}</span></span>
-              <span className="row"><span>L.</span><span>{f.location}</span></span>
-            </button>
-          ))}
+          {frames.map((f, i) => {
+            const project = projectOf(f);
+            const body = (
+              <>
+                <span className="row rule">
+                  <span>F.</span>
+                  <span>{i + 1}{project && <Arrow />}</span>
+                  {i === current && advancing && <span key={cycle} className="reel" style={{ animationDuration: `${dwell(f)}ms` }} aria-hidden="true" />}
+                </span>
+                <span className="title">{f.title}</span>
+                <span className="row gap"><span>C.</span><span>{f.category}</span></span>
+                <span className="row"><span>L.</span><span>{f.location}</span></span>
+              </>
+            );
+            const className = i === current ? "frame is-on" : "frame";
+            const ref = (el: HTMLElement | null) => { frameRefs.current[i] = el; };
+            // A frame with a project opens it; the others hold the reel on themselves.
+            return project ? (
+              <Link
+                key={f.image}
+                ref={ref}
+                href={project.href}
+                transitionTypes={["nav-forward"]}
+                className={className}
+              >
+                {body}
+              </Link>
+            ) : (
+              <button key={f.image} ref={ref} type="button" className={className} aria-pressed={i === current} onClick={() => lockOn(i)}>
+                {body}
+              </button>
+            );
+          })}
         </div>
       </section>
 
