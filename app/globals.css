@@ -13,7 +13,6 @@
 html, body { height: 100%; }
 body {
   margin: 0;
-  overflow: hidden;
   background: #000;
   color: var(--ink);
   font-family: "Inter Tight", Arial, sans-serif;
@@ -34,6 +33,8 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--ink); outline-o
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
+/* The home stage fills the window and never scrolls; every other page does. */
+html:has(.stage), html:has(.stage) body { overflow: hidden; }
 .stage { position: relative; height: 100vh; height: 100dvh; min-height: 560px; overflow: hidden; }
 
 /* Backdrop: stacked frames, crossfaded, always black & white */
@@ -86,7 +87,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--ink); outline-o
 
 /* The flower blooms out from the switch when colour turns on */
 .color-bloom {
-  position: absolute; width: 320vmax; height: 320vmax; border-radius: 50%; pointer-events: none;
+  position: fixed; z-index: 60; width: 320vmax; height: 320vmax; border-radius: 50%; pointer-events: none;
   background: conic-gradient(#d9482b, #e8902a, #e9c53f, #6fa84a, #2f9a8f, #3b78c2, #7b5bb5, #c64a8a, #d9482b);
   mix-blend-mode: overlay; opacity: 0;
   animation: bloom 1.7s cubic-bezier(0.25, 0.6, 0.3, 1) forwards;
@@ -139,6 +140,10 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--ink); outline-o
   font-family: var(--mono); font-size: 13px; font-weight: 400; letter-spacing: -0.02em; text-transform: none;
 }
 .caret { animation: caret 1.1s steps(1) infinite; }
+.caption-link {
+  margin-left: 14px; padding-bottom: 2px; border-bottom: 1px dotted currentColor;
+  font-family: "Inter Tight", Arial, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: 0.01em; text-transform: uppercase;
+}
 
 /* Film index */
 .index { position: absolute; left: 0; right: 0; bottom: 0; padding-bottom: 26px; }

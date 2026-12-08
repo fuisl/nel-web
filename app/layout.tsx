@@ -4,6 +4,7 @@ import "@fontsource/inter-tight/500.css";
 import "@fontsource/inter-tight/600.css";
 import "@fontsource/reenie-beanie/400.css";
 import "./globals.css";
+import "./site.css";
 
 export const metadata: Metadata = {
   title: "NEL — Photographer in Ho Chi Minh City",
